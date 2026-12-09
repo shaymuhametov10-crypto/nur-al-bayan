@@ -158,7 +158,7 @@ ru:{home:'Главная',nahw:'Нахв',sarf:'Сарф',words:'Слова',set
  past:'مَاضٍ',present:'مُضَارِعٌ',imper:'أَمْرٌ',masdar:'مَصْدَرٌ',plural:'мн.',lessonsW:'уроков',wcount:'слов',vcount:'глаголов',
  lang:'Язык обучения',langSub:'Объяснения, переводы и вопросы',reset:'Сбросить прогресс',resetQ:'Сбросить весь прогресс?',
  about:'О приложении',aboutTxt:'Выжимка по грамматике и словарю серии «Нур аль-Баян» (سلسلة نور البيان), тома 1–10. Термины даны на арабском, чтобы запоминать их в оригинале.',
- progress:'Прогресс',learnedW:'уроков слов выучено'},
+ progress:'Прогресс',mistakes:'Работа над ошибками',learnedW:'уроков слов выучено'},
 en:{home:'Home',nahw:'Nahw',sarf:'Sarf',words:'Words',settings:'Settings',
  salam:'As-salamu alaykum',subtitle:'Nahw, sarf and vocabulary — one lesson a day',
  streak:'day streak',topicsDone:'topics done',wordsDone:'word lessons',
@@ -177,7 +177,7 @@ en:{home:'Home',nahw:'Nahw',sarf:'Sarf',words:'Words',settings:'Settings',
  past:'مَاضٍ',present:'مُضَارِعٌ',imper:'أَمْرٌ',masdar:'مَصْدَرٌ',plural:'pl.',lessonsW:'lessons',wcount:'words',vcount:'verbs',
  lang:'Learning language',langSub:'Explanations, translations and questions',reset:'Reset progress',resetQ:'Reset all progress?',
  about:'About',aboutTxt:'A digest of the grammar and vocabulary of the "Nur al-Bayan" series (سلسلة نور البيان), volumes 1–10. Grammar terms are kept in Arabic so you learn them in the original.',
- progress:'Progress',learnedW:'word lessons learned'}
+ progress:'Progress',mistakes:'Review your mistakes',learnedW:'word lessons learned'}
 };
 
 // ───────── storage ─────────
@@ -311,15 +311,17 @@ function Lesson({id}){
 
 function Quiz(st){
   const l=L(); if(st.i>=st.items.length) return Result(st);
+  st.wrong=st.wrong||[];
   const Q=st.items[st.i], order=shuffle(Q.opts.map((_,k)=>k));
   app.innerHTML=`<div class="fade"><div class="hero small"><h1>${st.title||l.check}</h1><p>${l.question} ${st.i+1} ${l.of} ${st.items.length}</p></div>
    <div class="wrap mt"><div class="prog">${st.items.map((_,k)=>`<i class="${k<=st.i?'on':''}"></i>`).join('')}</div>
-   <div class="card"><div class="q">${Q.q}</div>${order.map(k=>`<button class="opt" data-k="${k}">${Q.opts[k]}</button>`).join('')}<div id="af"></div></div></div></div>`;
-  const bs=[...app.querySelectorAll('.opt')];
-  bs.forEach(b=>b.onclick=()=>{ const k=+b.dataset.k, ok=k===Q.a; haptic(ok?'ok':'bad'); if(ok) st.score++;
+   <div class="card"><div class="q">${Q.q}</div>${order.map(k=>`<button class="opt" data-k="${k}">${Q.opts[k]}</button>`).join('')}</div></div></div>`;
+  const bs=[...app.querySelectorAll('.opt')]; let locked=false;
+  bs.forEach(b=>b.onclick=()=>{ if(locked) return; locked=true;
+    const k=+b.dataset.k, ok=k===Q.a; haptic(ok?'ok':'bad');
+    if(ok) st.score++; else st.wrong.push({Q,picked:k});
     bs.forEach(x=>{ x.disabled=true; const kk=+x.dataset.k; if(kk===Q.a) x.classList.add('ok'); else if(kk===k) x.classList.add('bad'); });
-    document.getElementById('af').innerHTML=`${Q.e?`<div class="explain">${ok?'✅ ':'💡 '}${Q.e}</div>`:''}<button class="btn" id="nq">${st.i+1<st.items.length?l.nextQ:l.result}</button>`;
-    on('nq',()=>{ st.i++; render(); scrollTo(0,0); }); });
+    setTimeout(()=>{ st.i++; render(); scrollTo(0,0); }, ok?450:1100); });
 }
 
 function Result(st){
@@ -331,10 +333,11 @@ function Result(st){
   app.innerHTML=`<div class="fade"><div class="hero small"><h1>${l.result}</h1></div><div class="wrap mt"><div class="card result">
    <div class="big">${st.score}/${n}</div><div class="title-ru">${msg}</div>
    <div class="muted mt">🔥 ${streak()} · ${Object.keys(S.done).length}/${T.length} ${l.topicsDone} · ${Object.keys(S.words).length}/${W.length} ${l.wordsDone}</div>
+   ${(st.wrong&&st.wrong.length)?`<div style="text-align:left" class="mt"><div class="label">${l.mistakes}</div>${st.wrong.map(w=>`<div class="explain"><div>${w.Q.q}</div><div style="color:#0d7a51;margin-top:4px">✓ ${w.Q.opts[w.Q.a]}</div>${w.Q.e?`<div class="muted" style="margin-top:4px">${w.Q.e}</div>`:''}</div>`).join('')}</div>`:''}
    <button class="btn mt" id="ag">${l.more}</button>
    ${st.from==='lesson'&&p<0.6?`<button class="btn green mt" id="rr">${l.reread}</button>`:''}
    <button class="btn ghost mt" id="hm">${l.toHome}</button></div></div></div>`;
-  on('ag',()=>{ st.i=0; st.score=0; st.items=shuffle(st.regen?st.regen():st.items); render(); scrollTo(0,0); });
+  on('ag',()=>{ st.i=0; st.score=0; st.wrong=[]; st.items=shuffle(st.regen?st.regen():st.items); render(); scrollTo(0,0); });
   on('rr',()=>{ stack.pop(); render(); });
   on('hm',()=>tab('home'));
   if(p===1) haptic('ok');
