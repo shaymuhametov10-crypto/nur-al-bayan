@@ -158,7 +158,7 @@ ru:{home:'Главная',nahw:'Нахв',sarf:'Сарф',words:'Слова',set
  past:'مَاضٍ',present:'مُضَارِعٌ',imper:'أَمْرٌ',masdar:'مَصْدَرٌ',plural:'мн.',lessonsW:'уроков',wcount:'слов',vcount:'глаголов',
  lang:'Язык обучения',langSub:'Объяснения, переводы и вопросы',reset:'Сбросить прогресс',resetQ:'Сбросить весь прогресс?',
  about:'О приложении',aboutTxt:'Выжимка по грамматике и словарю серии «Нур аль-Баян» (سلسلة نور البيان), тома 1–10. Термины даны на арабском, чтобы запоминать их в оригинале.',
- progress:'Прогресс',mistakes:'Работа над ошибками',learnedW:'уроков слов выучено'},
+ progress:'Прогресс',checking:'Проверяем подписку…',gateT:'Обучение для подписчиков канала',gateB:'Приложение «Нур аль-Баян» открыто для подписчиков канала <b>«Айнур | Путь к успеху»</b>. Подпишитесь на канал, затем нажмите «✅ Я подписался» — и обучение откроется. Ваш прогресс сохранён.',gateSub:'📢 Подписаться на канал',gateCheck:'✅ Я подписался',gateNot:'Подписка пока не найдена. Подпишитесь на канал и нажмите «Я подписался» ещё раз.',botT:'Откройте приложение через бота',botB:'Приложение работает внутри Telegram. Откройте бота и нажмите «📖 Учиться».',botBtn:'Открыть бота',mistakes:'Работа над ошибками',learnedW:'уроков слов выучено'},
 en:{home:'Home',nahw:'Nahw',sarf:'Sarf',words:'Words',settings:'Settings',
  salam:'As-salamu alaykum',subtitle:'Nahw, sarf and vocabulary — one lesson a day',
  streak:'day streak',topicsDone:'topics done',wordsDone:'word lessons',
@@ -177,7 +177,7 @@ en:{home:'Home',nahw:'Nahw',sarf:'Sarf',words:'Words',settings:'Settings',
  past:'مَاضٍ',present:'مُضَارِعٌ',imper:'أَمْرٌ',masdar:'مَصْدَرٌ',plural:'pl.',lessonsW:'lessons',wcount:'words',vcount:'verbs',
  lang:'Learning language',langSub:'Explanations, translations and questions',reset:'Reset progress',resetQ:'Reset all progress?',
  about:'About',aboutTxt:'A digest of the grammar and vocabulary of the "Nur al-Bayan" series (سلسلة نور البيان), volumes 1–10. Grammar terms are kept in Arabic so you learn them in the original.',
- progress:'Progress',mistakes:'Review your mistakes',learnedW:'word lessons learned'}
+ progress:'Progress',checking:'Checking your subscription…',gateT:'Learning for channel subscribers',gateB:'Nur al-Bayan is open to subscribers of the channel <b>«Ainur | Path to success»</b>. Subscribe to the channel, then tap “✅ I subscribed” and learning will open. Your progress is saved.',gateSub:'📢 Subscribe to the channel',gateCheck:'✅ I subscribed',gateNot:'Subscription not found yet. Please subscribe and tap “I subscribed” again.',botT:'Open the app via the bot',botB:'The app works inside Telegram. Open the bot and tap “📖 Учиться”.',botBtn:'Open the bot',mistakes:'Review your mistakes',learnedW:'word lessons learned'}
 };
 
 // ───────── storage ─────────
@@ -219,7 +219,7 @@ function drawTabs(){ document.getElementById('tabs').innerHTML=TABS.map(([k,p])=
 function go(v,push=true){ if(push) stack.push(v); else stack[stack.length-1]=v; render(); scrollTo(0,0); }
 function back(){ if(stack.length>1){ stack.pop(); render(); scrollTo(0,0); } }
 function tab(n){ stack=[{name:n}]; render(); scrollTo(0,0); haptic(); }
-function render(){ const v=stack[stack.length-1];
+function render(){ const tb=document.querySelector('.tabs'); if(GATE!=='ok'){ tb.style.display='none'; if(IN_TG&&ver('6.1')) tg.BackButton.hide(); return Gate(); } tb.style.display=''; const v=stack[stack.length-1];
   document.documentElement.lang=S.lang;
   document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===stack[0].name));
   if(IN_TG&&ver('6.1')){ stack.length>1?tg.BackButton.show():tg.BackButton.hide(); }
@@ -430,8 +430,35 @@ function Settings(){
 
 // ───────── init ─────────
 if(IN_TG){ try{ tg.ready(); tg.expand(); if(ver('6.1')){ tg.setHeaderColor('#0b6fb8'); tg.setBackgroundColor('#f2f8fb'); } if(ver('7.10')) tg.setBottomBarColor('#ffffff'); }catch(e){} }
-if(STATS_URL&&IN_TG){ try{ fetch(STATS_URL,{method:'POST',mode:'no-cors',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:tg.initData})}).catch(()=>{}); }catch(e){} }
+// ───────── Обязательная подписка на канал «Айнур | Путь к успеху» ─────────
+const CHANNEL_URL='https://t.me/slushaysumom', BOT_URL='https://t.me/nur_albayan_nahw_bot';
+const LOCAL=/^(localhost|127\.0\.0\.1)$/.test(location.hostname);
+let GATE=null, gateMsg='';   // null — проверяем; 'ok' — доступ есть; 'sub' — нужна подписка; 'bot' — открыто вне Telegram
+async function checkSub(){
+  if(!IN_TG){ GATE=LOCAL?'ok':'bot'; return; }
+  try{
+    const ctl=new AbortController(), tm=setTimeout(()=>ctl.abort(),9000);
+    const r=await fetch(STATS_URL,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify({initData:tg.initData}),signal:ctl.signal});
+    clearTimeout(tm); const j=await r.json();
+    GATE=(j&&j.ok&&j.member===false)?'sub':'ok';      // при сбое проверки пускаем
+  }catch(e){ GATE='ok'; }
+}
+function openLink(u){ try{ if(IN_TG&&ver('6.1')){ /t\.me\//.test(u)?tg.openTelegramLink(u):tg.openLink(u); return; } }catch(e){} window.open(u,'_blank'); }
+function Gate(){
+  const l=L();
+  if(GATE===null){ app.innerHTML=`<div class="fade"><div class="hero"><div class="ar-title">نُورُ الْبَيَانِ</div><h1>${l.salam}!</h1><p>${l.checking}</p></div></div>`; return; }
+  const isBot=GATE==='bot';
+  app.innerHTML=`<div class="fade"><div class="hero"><div class="ar-title">نُورُ الْبَيَانِ</div><h1>${isBot?l.botT:l.gateT}</h1><p>Nur al-Bayan Program</p></div>
+   <div class="wrap lift"><div class="card"><div style="font-size:15.5px;line-height:1.6">${isBot?l.botB:l.gateB}</div>
+   ${gateMsg?`<div class="explain mt">${gateMsg}</div>`:''}
+   ${isBot?`<button class="btn mt" id="gb">${l.botBtn}</button>`:`<button class="btn mt" id="gs">${l.gateSub}</button><button class="btn green mt" id="gc">${l.gateCheck}</button>`}
+   </div><div class="card center muted" style="font-size:12.5px">${l.hadith}</div></div></div>`;
+  on('gb',()=>openLink(BOT_URL));
+  on('gs',()=>{ haptic(); openLink(CHANNEL_URL); });
+  on('gc',async()=>{ haptic(); GATE=null; render(); await checkSub(); gateMsg=GATE==='sub'?l.gateNot:''; haptic(GATE==='sub'?'bad':'ok'); drawTabs(); render(); });
+}
 drawTabs(); render();
+checkSub().then(()=>{ drawTabs(); render(); });
 </script>
 </body>
 </html>
